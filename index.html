@@ -186,4 +186,628 @@
       font-size: 0.9rem;
     }
 
-    .inline-add { display: flex; gap
+    .inline-add { display: flex; gap: 8px; }
+    .inline-add input { flex: 1; }
+
+    .fab {
+      position: fixed;
+      left: 20px;
+      bottom: 78px;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.35);
+      z-index: 20;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 6px;
+      z-index: 30;
+    }
+    .nav-btn {
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.75rem;
+      padding: 6px 12px;
+    }
+    .nav-btn.active { color: var(--primary); background: var(--primary-soft); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 16px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>مرورنگار شمسی</h1>
+        <p id="todayJalaliLabel">در حال بارگذاری تاریخ...</p>
+      </div>
+      <div class="header-actions">
+        <button id="themeBtn" onclick="toggleTheme()">🌓 تم</button>
+      </div>
+    </header>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="label">مطالعه امروز</div>
+        <div class="val" id="statToday">۰ ساعت</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">۷ روز اخیر</div>
+        <div class="val" id="statWeek">۰ ساعت</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">مرورهای امروز</div>
+        <div class="val" id="statDue">۰ مبحث</div>
+      </div>
+    </div>
+
+    <!-- Tab 1: Calendar & Day Log -->
+    <section id="tab-calendar">
+      <div class="card">
+        <div class="cal-header">
+          <button class="small" onclick="changeMonth(-1)">▶ ماه قبل</button>
+          <div class="cal-title" id="calMonthTitle"></div>
+          <button class="small" onclick="changeMonth(1)">ماه بعد ◀</button>
+        </div>
+        <div class="weekdays">
+          <div>ش</div><div>ی</div><div>د</div><div>س</div><div>چ</div><div>پ</div><div>ج</div>
+        </div>
+        <div class="days-grid" id="daysGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <h2 id="selectedDayTitle">گزارش روز</h2>
+          <button class="primary small" onclick="openLogModal(selectedDateKey)">+ ثبت / ویرایش روز</button>
+        </div>
+        <div id="selectedDayContent"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Spaced Repetition Due -->
+    <section id="tab-due" style="display:none;">
+      <div class="card">
+        <div class="section-title">
+          <h2>یادآوری مرور (۳، ۷، ۱۰ و ۳۰ روز پیش)</h2>
+        </div>
+        <div id="dueListContainer"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Backup -->
+    <section id="tab-backup" style="display:none;">
+      <div class="card">
+        <div class="section-title"><h2>پشتیبان‌گیری و انتقال اطلاعات</h2></div>
+        <p style="font-size:0.85rem; color:var(--muted); line-height:1.7;">
+          اطلاعات شما به‌صورت خودکار در حافظه مرورگر همین دستگاه ذخیره می‌شود. برای اطمینان بیشتر یا انتقال به گوشی دیگر، می‌توانید خروجی JSON بگیرید.
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+          <button class="accent" onclick="exportData()">⬇ دانلود فایل پشتیبان (JSON)</button>
+          <button onclick="document.getElementById('importFile').click()">⬆ بازیابی از فایل JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <button class="fab" onclick="openLogModal(selectedDateKey)" title="ثبت مطالعه روز">+</button>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-calendar" onclick="switchTab('calendar')">📅 تقویم</button>
+    <button class="nav-btn" id="nav-due" onclick="switchTab('due')">🔔 مرورها</button>
+    <button class="nav-btn" id="nav-backup" onclick="switchTab('backup')">💾 پشتیبان</button>
+  </nav>
+
+  <!-- Modal for Daily Study Log -->
+  <div class="modal-backdrop" id="logModal">
+    <div class="modal">
+      <div class="section-title">
+        <h2 id="modalTitle">ثبت مطالعه روزانه</h2>
+        <button class="small" onclick="closeLogModal()">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label>مجموع ساعت مطالعه کل روز (مثلاً 8 یا 6.5)</label>
+        <input type="number" step="0.5" min="0" id="modalHours" placeholder="مثلاً 8" />
+      </div>
+
+      <div class="form-group">
+        <label>مباحث خوانده‌شده در این روز</label>
+        <div class="inline-add">
+          <input type="text" id="newTopicInput" placeholder="مثلاً: کیوبی زنان" onkeydown="if(event.key==='Enter'){event.preventDefault();addTopicToModal();}" />
+          <button class="primary small" type="button" onclick="addTopicToModal()">افزودن</button>
+        </div>
+        <div id="modalTopicsList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="form-group">
+        <label>یادداشت کوتاه روز (اختیاری)</label>
+        <textarea rows="2" id="modalNote" placeholder="نکات یا جمع‌بندی روز..."></textarea>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:14px;">
+        <button class="danger small" id="deleteDayBtn" onclick="deleteSelectedDay()">حذف گزارش روز</button>
+        <div style="display:flex; gap:8px;">
+          <button class="small" onclick="closeLogModal()">انصراف</button>
+          <button class="primary small" onclick="saveDayLog()">ذخیره</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'moroor_jalali_v1';
+    const THEME_KEY = 'moroor_theme_v1';
+    const REVIEW_INTERVALS = [3, 7, 10, 30];
+
+    const JALALI_MONTHS = [
+      'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+      'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+    ];
+    const WEEKDAY_NAMES_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
+
+    // --- Jalali conversion helpers ---
+    function toJalali(gy, gm, gd) {
+      const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+      let jy = (gy <= 1600) ? 0 : 979;
+      gy -= (gy <= 1600) ? 621 : 1600;
+      const gy2 = (gm > 2) ? (gy + 1) : gy;
+      let days = (365 * gy) + Math.floor((gy2 + 3) / 4) - Math.floor((gy2 + 99) / 100) +
+                 Math.floor((gy2 + 399) / 400) - 80 + gd + g_d_m[gm - 1];
+      jy += 33 * Math.floor(days / 12053);
+      days %= 12053;
+      jy += 4 * Math.floor(days / 1461);
+      days %= 1461;
+      jy += Math.floor((days - 1) / 365);
+      if (days > 365) days = (days - 1) % 365;
+      let jm, jd;
+      if (days < 186) {
+        jm = 1 + Math.floor(days / 31);
+        jd = 1 + (days % 31);
+      } else {
+        jm = 7 + Math.floor((days - 186) / 30);
+        jd = 1 + ((days - 186) % 30);
+      }
+      return { jy, jm, jd };
+    }
+
+    function toGregorian(jy, jm, jd) {
+      jy += 1595;
+      let days = -355668 + (365 * jy) + (Math.floor(jy / 33) * 8) + Math.floor(((jy % 33) + 3) / 4) + jd +
+                 ((jm < 7) ? (jm - 1) * 31 : ((jm - 7) * 30) + 186);
+      let gy = 400 * Math.floor(days / 146097);
+      days %= 146097;
+      if (days > 36524) {
+        gy += 100 * Math.floor(--days / 36524);
+        days %= 36524;
+        if (days >= 365) days++;
+      }
+      gy += 4 * Math.floor(days / 1461);
+      days %= 1461;
+      if (days > 365) {
+        gy += Math.floor((days - 1) / 365);
+        days = (days - 1) % 365;
+      }
+      let gd = days + 1;
+      const sal_a = [0, 31, ((gy % 4 === 0 && gy % 100 !== 0) || (gy % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      let gm;
+      for (gm = 1; gm <= 12 && gd > sal_a[gm]; gm++) gd -= sal_a[gm];
+      return { gy, gm, gd };
+    }
+
+    function isJalaliLeap(jy) {
+      const breaks = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+      let jump = 0, prev = -14, n, i;
+      for (i = 1; i < breaks.length; i++) {
+        n = breaks[i];
+        jump = n - prev;
+        if (jy < n) break;
+        prev = n;
+      }
+      let nYear = jy - prev;
+      if (jump - nYear < 6) nYear = nYear - jump + Math.floor(jump / 33) * 33 + 4;
+      let leap = ((((nYear + 1) % 33) - 1) % 4);
+      if (leap === -1) leap = 4;
+      return leap === 0;
+    }
+
+    function jalaliMonthDays(jy, jm) {
+      if (jm <= 6) return 31;
+      if (jm <= 11) return 30;
+      return isJalaliLeap(jy) ? 30 : 29;
+    }
+
+    function formatDateKey(jy, jm, jd) {
+      return `${jy}-${String(jm).padStart(2, '0')}-${String(jd).padStart(2, '0')}`;
+    }
+
+    function parseDateKey(key) {
+      const [jy, jm, jd] = key.split('-').map(Number);
+      return { jy, jm, jd };
+    }
+
+    function dateKeyToUTCDate(key) {
+      const { jy, jm, jd } = parseDateKey(key);
+      const { gy, gm, gd } = toGregorian(jy, jm, jd);
+      return new Date(Date.UTC(gy, gm - 1, gd));
+    }
+
+    function getTodayUTCDate() {
+      const now = new Date();
+      return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    }
+
+    function getTodayKey() {
+      const now = new Date();
+      const j = toJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      return formatDateKey(j.jy, j.jm, j.jd);
+    }
+
+    function formatFaDate(key) {
+      const { jy, jm, jd } = parseDateKey(key);
+      const { gy, gm, gd } = toGregorian(jy, jm, jd);
+      const wName = WEEKDAY_NAMES_FA[new Date(Date.UTC(gy, gm - 1, gd)).getUTCDay()];
+      return `${wName} ${jd} ${JALALI_MONTHS[jm - 1]} ${jy}`;
+    }
+
+    function formatHours(h) {
+      const num = Number(h || 0);
+      return `${Number.isInteger(num) ? num : num.toFixed(1)} ساعت`;
+    }
+
+    // --- State ---
+    let db = loadDB();
+    const todayKey = getTodayKey();
+    const todayParsed = parseDateKey(todayKey);
+    let viewYear = todayParsed.jy;
+    let viewMonth = todayParsed.jm;
+    let selectedDateKey = todayKey;
+    let draftTopics = [];
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { logs: {}, reviewed: {} };
+        const parsed = JSON.parse(raw);
+        return { logs: parsed.logs || {}, reviewed: parsed.reviewed || {} };
+      } catch {
+        return { logs: {}, reviewed: {} };
+      }
+    }
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function initTheme() {
+      if (localStorage.getItem(THEME_KEY) === 'dark') {
+        document.body.classList.add('dark');
+      }
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, document.body.classList.contains('dark') ? 'dark' : 'light');
+    }
+
+    function switchTab(tab) {
+      ['calendar', 'due', 'backup'].forEach(t => {
+        document.getElementById(`tab-${t}`).style.display = (t === tab) ? 'block' : 'none';
+        document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
+      });
+      if (tab === 'due') renderDueReviews();
+    }
+
+    function changeMonth(delta) {
+      viewMonth += delta;
+      if (viewMonth > 12) { viewMonth = 1; viewYear++; }
+      if (viewMonth < 1) { viewMonth = 12; viewYear--; }
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      document.getElementById('calMonthTitle').textContent = `${JALALI_MONTHS[viewMonth - 1]} ${viewYear}`;
+      const grid = document.getElementById('daysGrid');
+      grid.innerHTML = '';
+
+      const firstGreg = toGregorian(viewYear, viewMonth, 1);
+      // Saturday = 0 in Jalali week
+      const startOffset = (new Date(Date.UTC(firstGreg.gy, firstGreg.gm - 1, firstGreg.gd)).getUTCDay() + 1) % 7;
+      const daysInMonth = jalaliMonthDays(viewYear, viewMonth);
+
+      for (let i = 0; i < startOffset; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'day-cell empty';
+        grid.appendChild(empty);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = formatDateKey(viewYear, viewMonth, d);
+        const log = db.logs[key];
+        const cell = document.createElement('div');
+        cell.className = 'day-cell';
+        if (key === todayKey) cell.classList.add('today');
+        if (key === selectedDateKey) cell.classList.add('selected');
+        if (log && (Number(log.hours) > 0 || (log.topics && log.topics.length > 0))) {
+          cell.classList.add('has-study');
+        }
+        cell.innerHTML = `<span class="day-num">${d}</span><span class="day-hours">${log && Number(log.hours) > 0 ? formatHours(log.hours) : ''}</span>`;
+        cell.onclick = () => {
+          selectedDateKey = key;
+          renderCalendar();
+          renderSelectedDay();
+        };
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderSelectedDay() {
+      document.getElementById('selectedDayTitle').textContent = formatFaDate(selectedDateKey);
+      const box = document.getElementById('selectedDayContent');
+      const log = db.logs[selectedDateKey];
+
+      if (!log || (!Number(log.hours) && (!log.topics || !log.topics.length) && !log.note)) {
+        box.innerHTML = `<div class="empty-msg">برای این روز هنوز مطالعه‌ای ثبت نشده است.</div>`;
+        return;
+      }
+
+      let html = `<div style="margin-bottom:10px; font-weight:700;">⏱ مجموع مطالعه روز: <span class="badge">${formatHours(log.hours || 0)}</span></div>`;
+      if (log.topics && log.topics.length) {
+        html += log.topics.map((t, idx) => `
+          <div class="topic-row">
+            <div class="topic-left">
+              <span class="badge">${idx + 1}</span>
+              <span class="topic-name">${escapeHtml(t)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+      if (log.note) {
+        html += `<div style="margin-top:8px; font-size:0.84rem; color:var(--muted);">📝 ${escapeHtml(log.note)}</div>`;
+      }
+      box.innerHTML = html;
+    }
+
+    function getDueItems() {
+      const todayUTC = getTodayUTCDate();
+      const due = [];
+
+      Object.entries(db.logs).forEach(([dateKey, log]) => {
+        if (!log || !Array.isArray(log.topics) || !log.topics.length) return;
+        const itemUTC = dateKeyToUTCDate(dateKey);
+        const diffDays = Math.round((todayUTC - itemUTC) / (1000 * 60 * 60 * 24));
+
+        if (REVIEW_INTERVALS.includes(diffDays)) {
+          log.topics.forEach((topic, idx) => {
+            const reviewId = `${dateKey}__${diffDays}__${idx}__${topic}`;
+            due.push({
+              reviewId,
+              dateKey,
+              diffDays,
+              topic,
+              done: Boolean(db.reviewed[reviewId])
+            });
+          });
+        }
+      });
+
+      return due.sort((a, b) => a.diffDays - b.diffDays);
+    }
+
+    function renderDueReviews() {
+      const container = document.getElementById('dueListContainer');
+      const items = getDueItems();
+      if (!items.length) {
+        container.innerHTML = `<div class="empty-msg">امروز مبحثی در بازه‌های ۳، ۷، ۱۰ یا ۳۰ روز پیش برای مرور وجود ندارد.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(item => `
+        <div class="topic-row ${item.done ? 'done' : ''}">
+          <div class="topic-left">
+            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleReviewed('${escapeAttr(item.reviewId)}')" />
+            <div>
+              <div class="topic-name">${escapeHtml(item.topic)}</div>
+              <div style="font-size:0.75rem; color:var(--muted);">مطالعه شده در ${formatFaDate(item.dateKey)}</div>
+            </div>
+          </div>
+          <span class="badge">${item.diffDays} روز پیش</span>
+        </div>
+      `).join('');
+    }
+
+    function toggleReviewed(reviewId) {
+      db.reviewed[reviewId] = !db.reviewed[reviewId];
+      saveDB();
+      renderDueReviews();
+      renderStats();
+    }
+
+    function renderStats() {
+      const todayLog = db.logs[todayKey];
+      const todayHours = todayLog ? Number(todayLog.hours || 0) : 0;
+
+      const todayUTC = getTodayUTCDate();
+      let weekHours = 0;
+      Object.entries(db.logs).forEach(([k, log]) => {
+        const diff = Math.round((todayUTC - dateKeyToUTCDate(k)) / (1000 * 60 * 60 * 24));
+        if (diff >= 0 && diff < 7) weekHours += Number(log.hours || 0);
+      });
+
+      const dueCount = getDueItems().filter(x => !x.done).length;
+
+      document.getElementById('statToday').textContent = formatHours(todayHours);
+      document.getElementById('statWeek').textContent = formatHours(weekHours);
+      document.getElementById('statDue').textContent = `${dueCount} مبحث`;
+    }
+
+    // --- Modal logic ---
+    function openLogModal(dateKey) {
+      selectedDateKey = dateKey;
+      const existing = db.logs[dateKey] || { hours: '', topics: [], note: '' };
+      document.getElementById('modalTitle').textContent = `ثبت مطالعه — ${formatFaDate(dateKey)}`;
+      document.getElementById('modalHours').value = existing.hours ?? '';
+      document.getElementById('modalNote').value = existing.note ?? '';
+      draftTopics = Array.isArray(existing.topics) ? [...existing.topics] : [];
+      document.getElementById('newTopicInput').value = '';
+      renderModalTopics();
+      document.getElementById('logModal').classList.add('open');
+    }
+
+    function closeLogModal() {
+      document.getElementById('logModal').classList.remove('open');
+    }
+
+    function addTopicToModal() {
+      const input = document.getElementById('newTopicInput');
+      const val = input.value.trim();
+      if (!val) return;
+      draftTopics.push(val);
+      input.value = '';
+      renderModalTopics();
+      input.focus();
+    }
+
+    function removeDraftTopic(index) {
+      draftTopics.splice(index, 1);
+      renderModalTopics();
+    }
+
+    function renderModalTopics() {
+      const list = document.getElementById('modalTopicsList');
+      if (!draftTopics.length) {
+        list.innerHTML = `<div class="empty-msg" style="padding:8px 0;">هنوز مبحثی اضافه نشده است.</div>`;
+        return;
+      }
+      list.innerHTML = draftTopics.map((t, i) => `
+        <div class="topic-row">
+          <div class="topic-left">
+            <span class="badge">${i + 1}</span>
+            <span class="topic-name">${escapeHtml(t)}</span>
+          </div>
+          <button class="danger small" type="button" onclick="removeDraftTopic(${i})">حذف</button>
+        </div>
+      `).join('');
+    }
+
+    function saveDayLog() {
+      const hoursVal = parseFloat(document.getElementById('modalHours').value || '0');
+      const noteVal = document.getElementById('modalNote').value.trim();
+      const pendingTopic = document.getElementById('newTopicInput').value.trim();
+      if (pendingTopic) draftTopics.push(pendingTopic);
+
+      db.logs[selectedDateKey] = {
+        hours: isNaN(hoursVal) ? 0 : hoursVal,
+        topics: [...draftTopics],
+        note: noteVal
+      };
+      saveDB();
+      closeLogModal();
+      renderCalendar();
+      renderSelectedDay();
+      renderStats();
+      renderDueReviews();
+    }
+
+    function deleteSelectedDay() {
+      delete db.logs[selectedDateKey];
+      saveDB();
+      closeLogModal();
+      renderCalendar();
+      renderSelectedDay();
+      renderStats();
+      renderDueReviews();
+    }
+
+    // --- Backup ---
+    function exportData() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `moroor-backup-${todayKey}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && typeof parsed === 'object') {
+            db = { logs: parsed.logs || {}, reviewed: parsed.reviewed || {} };
+            saveDB();
+            renderCalendar();
+            renderSelectedDay();
+            renderStats();
+            renderDueReviews();
+            alert('اطلاعات با موفقیت بازیابی شد.');
+          }
+        } catch {
+          alert('فایل انتخاب‌شده معتبر نیست.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function escapeAttr(str) {
+      return String(str).replace(/'/g, "\\'");
+    }
+
+    // --- Boot ---
+    initTheme();
+    document.getElementById('todayJalaliLabel').textContent = `امروز: ${formatFaDate(todayKey)}`;
+    renderCalendar();
+    renderSelectedDay();
+    renderStats();
+  </script>
+</body>
+</html>
