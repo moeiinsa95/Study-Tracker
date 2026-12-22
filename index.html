@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
   <title>مرورنگار شمسی | ثبت مطالعه و مرور فاصله‌دار</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -61,7 +62,7 @@
     .brand h1 { margin: 0; font-size: 1.25rem; font-weight: 800; }
     .brand p { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
 
-    .header-actions { display: flex; gap: 8px; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
 
     button {
       border: none;
@@ -92,9 +93,12 @@
 
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 10px;
       margin-bottom: 14px;
+    }
+    @media (max-width: 680px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
     .stat-box {
@@ -104,8 +108,9 @@
       padding: 12px;
       text-align: center;
     }
-    .stat-box .label { font-size: 0.76rem; color: var(--muted); }
-    .stat-box .val { font-size: 1.15rem; font-weight: 800; margin-top: 4px; color: var(--primary); }
+    .stat-box .label { font-size: 0.75rem; color: var(--muted); }
+    .stat-box .val { font-size: 1.05rem; font-weight: 800; margin-top: 4px; color: var(--primary); }
+    .stat-box .sub { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
 
     .cal-header {
       display: flex;
@@ -142,11 +147,46 @@
     .day-num { font-size: 0.86rem; font-weight: 700; }
     .day-hours { font-size: 0.68rem; font-weight: 700; color: var(--accent); }
 
+    /* Bar Chart */
+    .chart-controls { display: flex; gap: 6px; }
+    .chart-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 170px;
+      padding: 12px 6px 4px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .bar-col {
+      flex: 1;
+      min-width: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .bar-val { font-size: 0.64rem; color: var(--muted); font-weight: 700; }
+    .bar-fill {
+      width: 100%;
+      max-width: 26px;
+      border-radius: 8px 8px 2px 2px;
+      background: linear-gradient(180deg, var(--primary), var(--accent));
+      min-height: 3px;
+      transition: height 0.25s ease;
+    }
+    .bar-label { font-size: 0.64rem; color: var(--muted); white-space: nowrap; }
+
     .section-title {
       display: flex;
       align-items: center;
       justify-content: space-between;
       margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .section-title h2 { margin: 0; font-size: 1rem; font-weight: 800; }
 
@@ -254,16 +294,34 @@
     }
 
     .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 16px 0; }
+    .update-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary);
+      margin-bottom: 12px;
+      font-size: 0.84rem;
+    }
   </style>
 </head>
 <body>
   <div class="container">
+    <div class="update-banner" id="updateBanner">
+      <span>نسخه جدید برنامه آماده است.</span>
+      <button class="primary small" onclick="applyUpdate()">به‌روزرسانی</button>
+    </div>
+
     <header>
       <div class="brand">
         <h1>مرورنگار شمسی</h1>
         <p id="todayJalaliLabel">در حال بارگذاری تاریخ...</p>
       </div>
       <div class="header-actions">
+        <button id="installBtn" class="accent small" style="display:none;" onclick="installPWA()">نصب اپ</button>
         <button id="themeBtn" onclick="toggleTheme()">🌓 تم</button>
       </div>
     </header>
@@ -272,18 +330,26 @@
       <div class="stat-box">
         <div class="label">مطالعه امروز</div>
         <div class="val" id="statToday">۰ ساعت</div>
+        <div class="sub">ثبت روزانه</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">میانگین روزانه</div>
+        <div class="val" id="statAvg">۰ ساعت</div>
+        <div class="sub" id="statAvgSub">از اولین ثبت</div>
       </div>
       <div class="stat-box">
         <div class="label">۷ روز اخیر</div>
         <div class="val" id="statWeek">۰ ساعت</div>
+        <div class="sub">مجموع هفتگی</div>
       </div>
       <div class="stat-box">
         <div class="label">مرورهای امروز</div>
         <div class="val" id="statDue">۰ مبحث</div>
+        <div class="sub">۳، ۷، ۱۰ و ۳۰ روز</div>
       </div>
     </div>
 
-    <!-- Tab 1: Calendar & Day Log -->
+    <!-- Tab 1: Calendar, Chart & Day Log -->
     <section id="tab-calendar">
       <div class="card">
         <div class="cal-header">
@@ -295,6 +361,17 @@
           <div>ش</div><div>ی</div><div>د</div><div>س</div><div>چ</div><div>پ</div><div>ج</div>
         </div>
         <div class="days-grid" id="daysGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <h2>نمودار میله‌ای مطالعه</h2>
+          <div class="chart-controls">
+            <button class="small primary" id="chartModeMonth" onclick="setChartMode('month')">این ماه</button>
+            <button class="small" id="chartMode14" onclick="setChartMode('14d')">۱۴ روز اخیر</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="barChart"></div>
       </div>
 
       <div class="card">
@@ -316,16 +393,17 @@
       </div>
     </section>
 
-    <!-- Tab 3: Backup -->
+    <!-- Tab 3: Backup & Update -->
     <section id="tab-backup" style="display:none;">
       <div class="card">
         <div class="section-title"><h2>پشتیبان‌گیری و انتقال اطلاعات</h2></div>
         <p style="font-size:0.85rem; color:var(--muted); line-height:1.7;">
-          اطلاعات شما به‌صورت خودکار در حافظه مرورگر همین دستگاه ذخیره می‌شود. برای اطمینان بیشتر یا انتقال به گوشی دیگر، می‌توانید خروجی JSON بگیرید.
+          اطلاعات شما به‌صورت خودکار در حافظه مرورگر همین دستگاه ذخیره می‌شود. با جایگزین کردن <code>index.html</code> در گیت‌هاب، داده‌های قبلی باقی می‌مانند.
         </p>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
           <button class="accent" onclick="exportData()">⬇ دانلود فایل پشتیبان (JSON)</button>
           <button onclick="document.getElementById('importFile').click()">⬆ بازیابی از فایل JSON</button>
+          <button class="small" onclick="forceCheckUpdate()">🔄 بررسی آپدیت کش</button>
           <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
         </div>
       </div>
@@ -378,6 +456,7 @@
   </div>
 
   <script>
+    const APP_VERSION = 'v1.2.0';
     const STORAGE_KEY = 'moroor_jalali_v1';
     const THEME_KEY = 'moroor_theme_v1';
     const REVIEW_INTERVALS = [3, 7, 10, 30];
@@ -388,7 +467,6 @@
     ];
     const WEEKDAY_NAMES_FA = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
 
-    // --- Jalali conversion helpers ---
     function toJalali(gy, gm, gd) {
       const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
       let jy = (gy <= 1600) ? 0 : 979;
@@ -474,6 +552,11 @@
       return new Date(Date.UTC(gy, gm - 1, gd));
     }
 
+    function utcDateToKey(utcDate) {
+      const j = toJalali(utcDate.getUTCFullYear(), utcDate.getUTCMonth() + 1, utcDate.getUTCDate());
+      return formatDateKey(j.jy, j.jm, j.jd);
+    }
+
     function getTodayUTCDate() {
       const now = new Date();
       return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
@@ -497,14 +580,16 @@
       return `${Number.isInteger(num) ? num : num.toFixed(1)} ساعت`;
     }
 
-    // --- State ---
     let db = loadDB();
     const todayKey = getTodayKey();
     const todayParsed = parseDateKey(todayKey);
     let viewYear = todayParsed.jy;
     let viewMonth = todayParsed.jm;
     let selectedDateKey = todayKey;
+    let chartMode = 'month';
     let draftTopics = [];
+    let deferredPrompt = null;
+    let waitingWorker = null;
 
     function loadDB() {
       try {
@@ -545,6 +630,14 @@
       if (viewMonth > 12) { viewMonth = 1; viewYear++; }
       if (viewMonth < 1) { viewMonth = 12; viewYear--; }
       renderCalendar();
+      if (chartMode === 'month') renderBarChart();
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      document.getElementById('chartModeMonth').classList.toggle('primary', mode === 'month');
+      document.getElementById('chartMode14').classList.toggle('primary', mode === '14d');
+      renderBarChart();
     }
 
     function renderCalendar() {
@@ -553,7 +646,6 @@
       grid.innerHTML = '';
 
       const firstGreg = toGregorian(viewYear, viewMonth, 1);
-      // Saturday = 0 in Jalali week
       const startOffset = (new Date(Date.UTC(firstGreg.gy, firstGreg.gm - 1, firstGreg.gd)).getUTCDay() + 1) % 7;
       const daysInMonth = jalaliMonthDays(viewYear, viewMonth);
 
@@ -581,6 +673,50 @@
         };
         grid.appendChild(cell);
       }
+    }
+
+    function renderBarChart() {
+      const wrap = document.getElementById('barChart');
+      const points = [];
+
+      if (chartMode === 'month') {
+        const daysInMonth = jalaliMonthDays(viewYear, viewMonth);
+        for (let d = 1; d <= daysInMonth; d++) {
+          const key = formatDateKey(viewYear, viewMonth, d);
+          const h = Number(db.logs[key]?.hours || 0);
+          points.push({ key, label: `${d}`, hours: h });
+        }
+      } else {
+        const todayUTC = getTodayUTCDate();
+        for (let i = 13; i >= 0; i--) {
+          const dt = new Date(todayUTC.getTime() - i * 86400000);
+          const key = utcDateToKey(dt);
+          const parsed = parseDateKey(key);
+          const h = Number(db.logs[key]?.hours || 0);
+          points.push({ key, label: `${parsed.jd}/${parsed.jm}`, hours: h });
+        }
+      }
+
+      const maxH = Math.max(...points.map(p => p.hours), 1);
+      wrap.innerHTML = points.map(p => {
+        const pct = Math.max((p.hours / maxH) * 100, p.hours > 0 ? 6 : 2);
+        return `
+          <div class="bar-col" title="${formatFaDate(p.key)}: ${formatHours(p.hours)}" onclick="selectDayFromChart('${p.key}')">
+            <span class="bar-val">${p.hours > 0 ? p.hours : ''}</span>
+            <div class="bar-fill" style="height:${pct}%"></div>
+            <span class="bar-label">${p.label}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectDayFromChart(key) {
+      selectedDateKey = key;
+      const p = parseDateKey(key);
+      viewYear = p.jy;
+      viewMonth = p.jm;
+      renderCalendar();
+      renderSelectedDay();
     }
 
     function renderSelectedDay() {
@@ -617,7 +753,7 @@
       Object.entries(db.logs).forEach(([dateKey, log]) => {
         if (!log || !Array.isArray(log.topics) || !log.topics.length) return;
         const itemUTC = dateKeyToUTCDate(dateKey);
-        const diffDays = Math.round((todayUTC - itemUTC) / (1000 * 60 * 60 * 24));
+        const diffDays = Math.round((todayUTC - itemUTC) / 86400000);
 
         if (REVIEW_INTERVALS.includes(diffDays)) {
           log.topics.forEach((topic, idx) => {
@@ -671,19 +807,37 @@
 
       const todayUTC = getTodayUTCDate();
       let weekHours = 0;
+      let totalHours = 0;
+      const recordedKeys = Object.entries(db.logs)
+        .filter(([, log]) => log && (Number(log.hours || 0) > 0 || (log.topics && log.topics.length > 0)))
+        .map(([k]) => k)
+        .sort();
+
       Object.entries(db.logs).forEach(([k, log]) => {
-        const diff = Math.round((todayUTC - dateKeyToUTCDate(k)) / (1000 * 60 * 60 * 24));
-        if (diff >= 0 && diff < 7) weekHours += Number(log.hours || 0);
+        const h = Number(log.hours || 0);
+        totalHours += h;
+        const diff = Math.round((todayUTC - dateKeyToUTCDate(k)) / 86400000);
+        if (diff >= 0 && diff < 7) weekHours += h;
       });
+
+      let avgHours = 0;
+      let avgSub = 'از اولین ثبت';
+      if (recordedKeys.length > 0) {
+        const firstUTC = dateKeyToUTCDate(recordedKeys[0]);
+        const spanDays = Math.max(Math.round((todayUTC - firstUTC) / 86400000) + 1, 1);
+        avgHours = totalHours / spanDays;
+        avgSub = `${spanDays} روز از اولین ثبت`;
+      }
 
       const dueCount = getDueItems().filter(x => !x.done).length;
 
       document.getElementById('statToday').textContent = formatHours(todayHours);
+      document.getElementById('statAvg').textContent = formatHours(avgHours);
+      document.getElementById('statAvgSub').textContent = avgSub;
       document.getElementById('statWeek').textContent = formatHours(weekHours);
       document.getElementById('statDue').textContent = `${dueCount} مبحث`;
     }
 
-    // --- Modal logic ---
     function openLogModal(dateKey) {
       selectedDateKey = dateKey;
       const existing = db.logs[dateKey] || { hours: '', topics: [], note: '' };
@@ -746,6 +900,7 @@
       saveDB();
       closeLogModal();
       renderCalendar();
+      renderBarChart();
       renderSelectedDay();
       renderStats();
       renderDueReviews();
@@ -756,12 +911,12 @@
       saveDB();
       closeLogModal();
       renderCalendar();
+      renderBarChart();
       renderSelectedDay();
       renderStats();
       renderDueReviews();
     }
 
-    // --- Backup ---
     function exportData() {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -783,6 +938,7 @@
             db = { logs: parsed.logs || {}, reviewed: parsed.reviewed || {} };
             saveDB();
             renderCalendar();
+            renderBarChart();
             renderSelectedDay();
             renderStats();
             renderDueReviews();
@@ -802,10 +958,104 @@
       return String(str).replace(/'/g, "\\'");
     }
 
-    // --- Boot ---
+    // --- PWA Manifest & Service Worker (inline) ---
+    function setupPWA() {
+      const manifest = {
+        name: 'مرورنگار شمسی',
+        short_name: 'مرورنگار',
+        start_url: '.',
+        scope: '.',
+        display: 'standalone',
+        background_color: '#0b1120',
+        theme_color: '#2563eb',
+        icons: [
+          {
+            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%232563eb'/%3E%3Ctext x='64' y='80' font-size='58' text-anchor='middle' fill='white'%3E%D9%85%3C/text%3E%3C/svg%3E",
+            sizes: '128x128',
+            type: 'image/svg+xml'
+          }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('installBtn').style.display = 'inline-block';
+      });
+
+      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        const swCode = `
+          const CACHE_NAME = 'moroor-cache-${APP_VERSION}';
+          self.addEventListener('install', (e) => {
+            self.skipWaiting();
+            e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['./'])));
+          });
+          self.addEventListener('activate', (e) => {
+            e.waitUntil(
+              caches.keys().then((keys) => Promise.all(
+                keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+              )).then(() => self.clients.claim())
+            );
+          });
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(
+              fetch(e.request).then((res) => {
+                const copy = res.clone();
+                caches.open(CACHE_NAME).then((c) => c.put(e.request, copy));
+                return res;
+              }).catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).then((reg) => {
+          reg.addEventListener('updatefound', () => {
+            waitingWorker = reg.installing;
+            if (waitingWorker) {
+              waitingWorker.addEventListener('statechange', () => {
+                if (waitingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  document.getElementById('updateBanner').style.display = 'flex';
+                }
+              });
+            }
+          });
+        }).catch(() => {});
+      }
+    }
+
+    async function installPWA() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBtn').style.display = 'none';
+    }
+
+    function applyUpdate() {
+      if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      location.reload();
+    }
+
+    async function forceCheckUpdate() {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.update()));
+      }
+      location.reload();
+    }
+
     initTheme();
+    setupPWA();
     document.getElementById('todayJalaliLabel').textContent = `امروز: ${formatFaDate(todayKey)}`;
     renderCalendar();
+    renderBarChart();
     renderSelectedDay();
     renderStats();
   </script>
